@@ -119,6 +119,15 @@ export const Not: Core = {
   evaluate: ctx => ({ result: !ctx.input('value') }),
 }
 
+const gate = (type: string, title: string, description: string, op: (a: boolean, b: boolean) => boolean): Core => ({
+  type, title, category: 'data', description,
+  inputs: [{ name: 'a', type: 'bool' }, { name: 'b', type: 'bool' }], outputs: [{ name: 'result', type: 'bool' }],
+  params: [{ name: 'a', kind: 'bool', default: false }, { name: 'b', kind: 'bool', default: false }],
+  evaluate: ctx => ({ result: op(!!ctx.input('a'), !!ctx.input('b')) }),
+})
+export const And = gate('And', 'And', 'True when both conditions are true. Chain several for more.', (a, b) => a && b)
+export const Or = gate('Or', 'Or', 'True when either condition is true. Chain several for more.', (a, b) => a || b)
+
 export const SetVar: Core = {
   type: 'SetVar', title: 'Set Variable', category: 'action',
   description: 'Sets or adds to a variable.',
@@ -136,4 +145,4 @@ export const SetVar: Core = {
   },
 }
 
-export const CORE_NODES: Core[] = [Branch, Once, Cooldown, Gate, Sequence, Delay, Chance, GetVar, Compare, Not, SetVar]
+export const CORE_NODES: Core[] = [Branch, Once, Cooldown, Gate, Sequence, Delay, Chance, GetVar, Compare, Not, And, Or, SetVar]

@@ -12,7 +12,8 @@
   "scripts": {
     "test": "node scripts/test.mjs",
     "typecheck": "tsc -p . --noEmit",
-    "conformance:update": "node scripts/conformance-update.mjs"
+    "conformance:update": "node scripts/conformance-update.mjs",
+    "build:viewer": "vite build -c vite.viewer.config.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0"
@@ -27,6 +28,8 @@
     "@types/node": "^22.0.0",
     "react": "^19.2.7",
     "typescript": "~6.0.2",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "react-dom": "^19.2.7",
+    "@types/react-dom": "^19.2.3"
   }
 }

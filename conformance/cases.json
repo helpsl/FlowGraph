@@ -620,6 +620,52 @@
       }
     },
     {
+      "name": "and / or, both evaluated (traced) even when the first decides",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "c",
+          "Compare",
+          {
+            "op": ">",
+            "b": 1
+          }
+        ],
+        ["n", "Not"],
+        ["a", "And"],
+        ["o", "Or"],
+        [
+          "la",
+          "Log",
+          {
+            "text": "and "
+          }
+        ],
+        [
+          "lo",
+          "Log",
+          {
+            "text": "or "
+          }
+        ]
+      ],
+      "edges": ["ev.out>la.in", "la.out>lo.in", "ev.n>c.a", "c.result>a.a", "c.result>n.value", "n.result>a.b", "c.result>o.a", "n.result>o.b", "a.result>la.v", "o.result>lo.v"],
+      "steps": [
+        {
+          "go": 0
+        },
+        {
+          "go": 5
+        }
+      ],
+      "expect": {
+        "log": ["and false", "or true", "and false", "or true"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:la", "e:e9", "n:a", "e:e4", "n:c", "e:e3", "e:e6", "n:n", "e:e5", "n:c", "e:e3", "e:e2", "n:lo", "e:e10", "n:o", "e:e7", "n:c", "e:e3", "e:e8", "n:n", "e:e5", "n:c", "e:e3", "n:ev", "e:e1", "n:la", "e:e9", "n:a", "e:e4", "n:c", "e:e3", "e:e6", "n:n", "e:e5", "n:c", "e:e3", "e:e2", "n:lo", "e:e10", "n:o", "e:e7", "n:c", "e:e3", "e:e8", "n:n", "e:e5", "n:c", "e:e3"]
+      }
+    },
+    {
       "name": "setOutput is visible downstream in the same run",
       "nodes": [
         ["ev", "Go"],
