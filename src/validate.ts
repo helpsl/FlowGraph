@@ -48,7 +48,9 @@ export function validateGraph(graph: FlowGraph, specs: Record<string, Checked>, 
     const pa = a && specs[a.type] && findPin(specs[a.type], e.from.pin, 'out')
     const pb = b && specs[b.type] && findPin(specs[b.type], e.to.pin, 'in')
     if (!pa || !pb) { issues.push({ level: 'error', edge: e.id, message: 'Wire points at a pin that does not exist' }); continue }
-    if (pa.type !== pb.type) issues.push({ level: 'error', edge: e.id, message: `Wire connects ${pa.type} to ${pb.type}` })
+    // 'any' (a value whose type depends on what's wired, e.g. a device pin) fits any data pin, never exec.
+    const fits = pa.type === pb.type || (pa.type === 'any' && pb.type !== 'exec') || (pb.type === 'any' && pa.type !== 'exec')
+    if (!fits) issues.push({ level: 'error', edge: e.id, message: `Wire connects ${pa.type} to ${pb.type}` })
     if (pb.type !== 'exec') {
       const k = `${e.to.node}:${e.to.pin}`
       if (dataInputs.has(k)) issues.push({ level: 'error', edge: e.id, node: e.to.node, message: `Input "${pb.name}" has more than one wire` })

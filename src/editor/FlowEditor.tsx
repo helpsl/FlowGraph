@@ -25,6 +25,18 @@ export interface FlowEditorProps {
   tracer: Tracer
   pinColors?: Record<PinType, string>                // wire colours; legend order
   entities?: EntityProvider
+  // Live values of data outputs, keyed "nodeId:pin" (a host running the graph
+  // fills it): shown beside the pin. Absent keys show nothing.
+  pinValues?: Record<string, unknown>
+}
+
+// A live value, short: numbers to 3 significant figures, bools as on/off.
+export function formatPinValue(v: unknown): string {
+  if (v === null || v === undefined) return '—'
+  if (typeof v === 'boolean') return v ? 'true' : 'false'
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : Number(v.toPrecision(3)).toString()
+  const s = String(v)
+  return s.length > 12 ? s.slice(0, 11) + '…' : s
 }
 
 export const DEFAULT_PIN_COLORS: Record<PinType, string> = {
@@ -51,7 +63,7 @@ function isTextField(t: EventTarget | null) {
   return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement
 }
 
-export function FlowEditor({ graph, specs, issues, onChange, tracer, pinColors = DEFAULT_PIN_COLORS, entities = NO_ENTITIES }: FlowEditorProps) {
+export function FlowEditor({ graph, specs, issues, onChange, tracer, pinColors = DEFAULT_PIN_COLORS, entities = NO_ENTITIES, pinValues }: FlowEditorProps) {
   const NODE_DEF_MAP = useMemo(() => specMap(specs), [specs])
   const WIRE_COLORS = pinColors
   const color = (t: PinType) => WIRE_COLORS[t] ?? FALLBACK_COLOR
@@ -374,7 +386,9 @@ export function FlowEditor({ graph, specs, issues, onChange, tracer, pinColors =
                     {inParam && paramEditor(node, inParam)}</>}
                 </div>
                 <div className="flow-out">
-                  {out && <><span className="pin-label">{out.label ?? (out.type === 'exec' && out.name === 'out' ? '' : out.name)}</span>{pinDot(node, out, 'out')}</>}
+                  {out && <>{pinValues && out.type !== 'exec' && `${node.id}:${out.name}` in pinValues &&
+                    <span className="pin-value">{formatPinValue(pinValues[`${node.id}:${out.name}`])}</span>}
+                    <span className="pin-label">{out.label ?? (out.type === 'exec' && out.name === 'out' ? '' : out.name)}</span>{pinDot(node, out, 'out')}</>}
                 </div>
               </div>
             )

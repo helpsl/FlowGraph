@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FlowEditor } from '../src/editor'
+import { FlowEditor, formatPinValue } from '../src/editor'
 import type { Commit, FlowGraph, TraceEvent } from '../src/graph'
 import { specMap, type NodeSpec } from '../src/spec'
 import { createTracer } from '../src/tracer'
@@ -12,11 +12,12 @@ import { validateGraph } from '../src/validate'
 
 export type Call = (tool: string, args?: Record<string, unknown>) => Promise<any>
 
+interface DevicePin { name: string; kind: string; dir: string; live?: boolean; value?: unknown; present?: boolean }
 interface GraphInfo { path: string; rate: number; nodes: number; edges: number; error?: string | false }
 interface TraceEntry { seq: number; graph: string; kind: 'node' | 'edge' | 'error'; node?: string; edge?: string; message?: string }
 
 const POLL_MS = 200
-const STATE_MS = 1000
+const STATE_MS = 500
 const SAVE_MS = 400
 
 const normalise = (g: Partial<FlowGraph> | undefined): FlowGraph => ({
@@ -31,6 +32,9 @@ export function FlowView({ call, initialPath }: { call: Call; initialPath?: stri
   const [graph, setGraph] = useState<FlowGraph | null>(null)
   const [rate, setRate] = useState(10)
   const [vars, setVars] = useState<Record<string, number>>({})
+  const [values, setValues] = useState<Record<string, unknown>>({})   // "node:pin" -> live value (get_flow_values)
+  const [active, setActive] = useState(true)
+  const [pins, setPins] = useState<DevicePin[]>([])   // a wired device's pins (get_flow_values)
   const [note, setNote] = useState('')
   const tracer = useMemo(() => createTracer(), [])
   const save = useRef<{ timer?: ReturnType<typeof setTimeout>; graph?: FlowGraph }>({})
@@ -44,7 +48,7 @@ export function FlowView({ call, initialPath }: { call: Call; initialPath?: stri
 
   // Load the chosen device's graph.
   useEffect(() => {
-    setGraph(null); setVars({}); setNote('')
+    setGraph(null); setVars({}); setValues({}); setPins([]); setNote('')
     if (!path) return
     let live = true
     call('get_flow_graph', { path }).then(r => {
@@ -79,6 +83,10 @@ export function FlowView({ call, initialPath }: { call: Call; initialPath?: stri
     }
     const state = setInterval(() => {
       call('get_flow_graph', { path }).then(r => setVars(r.state?.vars ?? {})).catch(() => {})
+      // Live values on the pins (hosts without get_flow_values: none shown).
+      call('get_flow_values', { path }).then(r => {
+        setValues(r.values ?? {}); setActive(r.active !== false); setPins(Array.isArray(r.pins) ? r.pins : [])
+      }).catch(() => {})
     }, STATE_MS)
     poll()
     return () => { live = false; clearInterval(state) }
@@ -112,9 +120,13 @@ export function FlowView({ call, initialPath }: { call: Call; initialPath?: stri
           onChange={e => { const r = Number(e.target.value) || 10; setRate(r); push(graph, r) }} /> /s</label>}
         {graph && <span style={{ fontFamily: 'ui-monospace, monospace', opacity: 0.8 }}>
           {Object.entries(vars).map(([k, v]) => `${k}=${Math.round(v * 1000) / 1000}`).join('  ')}</span>}
+        {graph && !active && <span style={{ color: '#f0a030' }}>unpowered: not running</span>}
+        {graph && pins.length > 0 && <span style={{ fontFamily: 'ui-monospace, monospace', opacity: 0.85 }} title="This device's pins on the wiring">
+          pins: {pins.map(p => p.kind === 'power' ? `${p.name} ${p.live ? 'live' : 'dead'}`
+            : p.dir === 'in' ? `${p.name}=${p.present ? formatPinValue(p.value) : 'absent'}` : `${p.name}→${formatPinValue(p.value)}`).join('  ')}</span>}
         {note && <span style={{ color: '#f0a030' }}>{note}</span>}
       </div>
-      {graph && <FlowEditor graph={graph} specs={specList} issues={issues} onChange={onChange} tracer={tracer} />}
+      {graph && <FlowEditor graph={graph} specs={specList} issues={issues} onChange={onChange} tracer={tracer} pinValues={values} />}
     </div>
   )
 }

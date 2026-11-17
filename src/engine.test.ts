@@ -143,6 +143,15 @@ describe('validateGraph', () => {
       'Input "v" has more than one wire', 'Wire connects exec to number', 'Input "v" has more than one wire', 'Wire points at a pin that does not exist'])
   })
 
+  it("lets an 'any' pin wire to any data pin, not to exec", () => {
+    const Src: NodeDef<Ctx, Ev> = { type: 'Src', title: 'Src', category: 'data', description: '', inputs: [],
+      outputs: [{ name: 'v', type: 'any' }], params: [] }
+    const specs = { ...DEFS, Src }
+    const g = { nodes: [node('ev', 'Go'), { id: 's', type: 'Src', x: 0, y: 0, params: {} }, node('l', 'Log')],
+      edges: [wire('ev.out>l.in'), wire('s.v>l.v'), wire('s.v>l.in')] }
+    assert.deepEqual(validateGraph(g, specs).map(i => i.message), ['Wire connects any to exec'])
+  })
+
   it('specs survive JSON (what a Luau host sends)', () => {
     const spec = JSON.parse(JSON.stringify(toSpec(Log)))
     assert.deepEqual(spec, toSpec(Log))
