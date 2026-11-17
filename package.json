@@ -11,13 +11,16 @@
   },
   "scripts": {
     "test": "node scripts/test.mjs",
-    "typecheck": "tsc -p . --noEmit"
+    "typecheck": "tsc -p . --noEmit",
+    "conformance:update": "node scripts/conformance-update.mjs"
   },
   "peerDependencies": {
     "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true }
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/react": "^19.2.16",

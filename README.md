@@ -20,4 +20,12 @@ Flow-diagram logic shared by r20 (Roll20 level scripting) and Gem (the Valkyrie'
 
 Consumers link it as `"flowgraph": "file:../FlowGraph"`. They must dedupe React in Vite (`resolve.dedupe: ['react', 'react-dom']`) because this folder has its own dev copy.
 
-`npm test` runs the core tests; `npm run typecheck` runs tsc.
+`npm test` runs the core tests and the conformance cases; `npm run typecheck` runs tsc.
+
+## Conformance
+
+`conformance/cases.json` holds engine cases that every runtime must reproduce exactly: the log, the variables, the reads and the full trace.
+- The TypeScript engine runs them in `src/conformance.test.ts`.
+- Gem's Luau port runs them in `FlowConformanceTest`.
+
+If you change the engine's behaviour, record the new expectations with `npm run conformance:update`, review the diff, and port the change to Gem. The cases and their test host are described in `conformance/README.md`.

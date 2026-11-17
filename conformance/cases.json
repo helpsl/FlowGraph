@@ -1,0 +1,854 @@
+{
+  "about": "Engine conformance cases. Every FlowGraph runtime (TypeScript in src/, Luau in Gem) runs these with the same test host and must reproduce expect exactly: the log, the variables, the reads and the full trace. The host's nodes and step kinds are described in conformance/README.md. expect is written by `npm run conformance:update` from the TypeScript engine; review the diff before committing.",
+  "cases": [
+    {
+      "name": "event values reach the run",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "l",
+          "Log",
+          {
+            "text": "n="
+          }
+        ]
+      ],
+      "edges": ["ev.out>l.in", "ev.n>l.v"],
+      "steps": [
+        {
+          "go": 7
+        }
+      ],
+      "expect": {
+        "log": ["n=7"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:l", "e:e2"]
+      }
+    },
+    {
+      "name": "branch on data pulled through pure nodes",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "c",
+          "Compare",
+          {
+            "op": ">",
+            "b": 2
+          }
+        ],
+        ["b", "Branch"],
+        [
+          "y",
+          "Log",
+          {
+            "text": "big"
+          }
+        ],
+        [
+          "n",
+          "Log",
+          {
+            "text": "small"
+          }
+        ]
+      ],
+      "edges": ["ev.out>b.in", "ev.n>c.a", "c.result>b.cond", "b.true>y.in", "b.false>n.in"],
+      "steps": [
+        {
+          "go": 1
+        },
+        {
+          "go": 5
+        }
+      ],
+      "expect": {
+        "log": ["small0", "big0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:b", "e:e3", "n:c", "e:e2", "e:e5", "n:n", "n:ev", "e:e1", "n:b", "e:e3", "n:c", "e:e2", "e:e4", "n:y"]
+      }
+    },
+    {
+      "name": "once until reset",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "r",
+          "Cmd",
+          {
+            "name": "reset"
+          }
+        ],
+        ["o", "Once"],
+        [
+          "l",
+          "Log",
+          {
+            "text": "x"
+          }
+        ]
+      ],
+      "edges": ["ev.out>o.in", "r.out>o.reset", "o.out>l.in"],
+      "steps": [
+        {
+          "go": 0
+        },
+        {
+          "go": 0
+        },
+        {
+          "cmd": "reset"
+        },
+        {
+          "go": 0
+        }
+      ],
+      "expect": {
+        "log": ["x0", "x0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:o", "e:e3", "n:l", "n:ev", "e:e1", "n:o", "n:r", "e:e2", "n:o", "n:ev", "e:e1", "n:o", "e:e3", "n:l"]
+      }
+    },
+    {
+      "name": "gate open, close, toggle",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "o",
+          "Cmd",
+          {
+            "name": "open"
+          }
+        ],
+        [
+          "c",
+          "Cmd",
+          {
+            "name": "close"
+          }
+        ],
+        [
+          "t",
+          "Cmd",
+          {
+            "name": "toggle"
+          }
+        ],
+        [
+          "g",
+          "Gate",
+          {
+            "startOpen": false
+          }
+        ],
+        [
+          "l",
+          "Log",
+          {
+            "text": "pass"
+          }
+        ]
+      ],
+      "edges": ["ev.out>g.in", "o.out>g.open", "c.out>g.close", "t.out>g.toggle", "g.out>l.in"],
+      "steps": [
+        {
+          "go": 1
+        },
+        {
+          "cmd": "open"
+        },
+        {
+          "go": 2
+        },
+        {
+          "cmd": "close"
+        },
+        {
+          "go": 3
+        },
+        {
+          "cmd": "toggle"
+        },
+        {
+          "go": 4
+        },
+        {
+          "cmd": "toggle"
+        },
+        {
+          "go": 5
+        }
+      ],
+      "expect": {
+        "log": ["pass0", "pass0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:g", "n:o", "e:e2", "n:g", "n:ev", "e:e1", "n:g", "e:e5", "n:l", "n:c", "e:e3", "n:g", "n:ev", "e:e1", "n:g", "n:t", "e:e4", "n:g", "n:ev", "e:e1", "n:g", "e:e5", "n:l", "n:t", "e:e4", "n:g", "n:ev", "e:e1", "n:g"]
+      }
+    },
+    {
+      "name": "cooldown on the host clock",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "c",
+          "Cooldown",
+          {
+            "seconds": 0.5
+          }
+        ],
+        [
+          "l",
+          "Log",
+          {
+            "text": "ok"
+          }
+        ],
+        [
+          "b",
+          "Log",
+          {
+            "text": "no"
+          }
+        ]
+      ],
+      "edges": ["ev.out>c.in", "c.out>l.in", "c.blocked>b.in"],
+      "steps": [
+        {
+          "go": 0
+        },
+        {
+          "advance": 499
+        },
+        {
+          "go": 0
+        },
+        {
+          "advance": 1
+        },
+        {
+          "go": 0
+        }
+      ],
+      "expect": {
+        "log": ["ok0", "no0", "ok0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:c", "e:e2", "n:l", "n:ev", "e:e1", "n:c", "e:e3", "n:b", "n:ev", "e:e1", "n:c", "e:e2", "n:l"]
+      }
+    },
+    {
+      "name": "chance on the host random",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "c",
+          "Chance",
+          {
+            "percent": 30
+          }
+        ],
+        [
+          "p",
+          "Log",
+          {
+            "text": "p"
+          }
+        ],
+        [
+          "f",
+          "Log",
+          {
+            "text": "f"
+          }
+        ]
+      ],
+      "edges": ["ev.out>c.in", "c.pass>p.in", "c.fail>f.in"],
+      "steps": [
+        {
+          "random": 0.1
+        },
+        {
+          "go": 0
+        },
+        {
+          "random": 0.3
+        },
+        {
+          "go": 0
+        },
+        {
+          "random": 0.9
+        },
+        {
+          "go": 0
+        }
+      ],
+      "expect": {
+        "log": ["p0", "f0", "f0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:c", "e:e2", "n:p", "n:ev", "e:e1", "n:c", "e:e3", "n:f", "n:ev", "e:e1", "n:c", "e:e3", "n:f"]
+      }
+    },
+    {
+      "name": "sequence finishes each branch first; delay keeps the event values",
+      "nodes": [
+        ["ev", "Go"],
+        ["s", "Sequence"],
+        [
+          "a",
+          "Log",
+          {
+            "text": "a"
+          }
+        ],
+        [
+          "a2",
+          "Log",
+          {
+            "text": "a2"
+          }
+        ],
+        [
+          "b",
+          "Log",
+          {
+            "text": "b"
+          }
+        ],
+        [
+          "d",
+          "Delay",
+          {
+            "seconds": 2
+          }
+        ],
+        [
+          "late",
+          "Log",
+          {
+            "text": "late"
+          }
+        ]
+      ],
+      "edges": ["ev.out>s.in", "s.then1>a.in", "a.out>a2.in", "s.then2>b.in", "s.then3>d.in", "d.out>late.in", "ev.n>late.v"],
+      "steps": [
+        {
+          "go": 3
+        },
+        {
+          "advance": 1999
+        },
+        {
+          "go": 4
+        },
+        {
+          "advance": 1
+        },
+        {
+          "advance": 1999
+        },
+        {
+          "advance": 1
+        }
+      ],
+      "expect": {
+        "log": ["a0", "a20", "b0", "a0", "a20", "b0", "late3", "late4"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:s", "e:e2", "n:a", "e:e3", "n:a2", "e:e4", "n:b", "e:e5", "n:d", "n:ev", "e:e1", "n:s", "e:e2", "n:a", "e:e3", "n:a2", "e:e4", "n:b", "e:e5", "n:d", "e:e6", "n:late", "e:e7", "e:e6", "n:late", "e:e7"]
+      }
+    },
+    {
+      "name": "variables: add, set, get, read",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "s",
+          "SetVar",
+          {
+            "name": "k",
+            "mode": "add",
+            "value": 2
+          }
+        ],
+        [
+          "l",
+          "Log",
+          {
+            "text": "k="
+          }
+        ],
+        [
+          "g",
+          "GetVar",
+          {
+            "name": "k"
+          }
+        ],
+        [
+          "r",
+          "Cmd",
+          {
+            "name": "set"
+          }
+        ],
+        [
+          "s2",
+          "SetVar",
+          {
+            "name": "k",
+            "mode": "set"
+          }
+        ],
+        [
+          "u",
+          "GetVar",
+          {
+            "name": "unset"
+          }
+        ]
+      ],
+      "edges": ["ev.out>s.in", "s.out>l.in", "g.value>l.v", "r.out>s2.in", "r.n>s2.value"],
+      "steps": [
+        {
+          "go": 0
+        },
+        {
+          "go": 0
+        },
+        {
+          "read": ["g", "value"]
+        },
+        {
+          "cmd": "set",
+          "n": 10
+        },
+        {
+          "read": ["g", "value"]
+        },
+        {
+          "read": ["u", "value"]
+        }
+      ],
+      "expect": {
+        "log": ["k=2", "k=4"],
+        "vars": {
+          "k": 10
+        },
+        "reads": [4, 10, 0],
+        "trace": ["n:ev", "e:e1", "n:s", "e:e2", "n:l", "e:e3", "n:g", "n:ev", "e:e1", "n:s", "e:e2", "n:l", "e:e3", "n:g", "n:g", "n:r", "e:e4", "n:s2", "e:e5", "n:g", "n:u"]
+      }
+    },
+    {
+      "name": "compare operators, booleans logged as text",
+      "nodes": [
+        ["ev", "Go"],
+        ["s", "Sequence"],
+        ["s2", "Sequence"],
+        [
+          "c1",
+          "Compare",
+          {
+            "op": "==",
+            "b": 3
+          }
+        ],
+        [
+          "c2",
+          "Compare",
+          {
+            "op": "!=",
+            "b": 3
+          }
+        ],
+        [
+          "c3",
+          "Compare",
+          {
+            "op": "<",
+            "b": 3
+          }
+        ],
+        [
+          "c4",
+          "Compare",
+          {
+            "op": "<=",
+            "b": 3
+          }
+        ],
+        [
+          "c5",
+          "Compare",
+          {
+            "op": ">",
+            "b": 3
+          }
+        ],
+        [
+          "c6",
+          "Compare",
+          {
+            "op": ">=",
+            "b": 3
+          }
+        ],
+        [
+          "l1",
+          "Log",
+          {
+            "text": "=="
+          }
+        ],
+        [
+          "l2",
+          "Log",
+          {
+            "text": "!="
+          }
+        ],
+        [
+          "l3",
+          "Log",
+          {
+            "text": "<"
+          }
+        ],
+        [
+          "l4",
+          "Log",
+          {
+            "text": "<="
+          }
+        ],
+        [
+          "l5",
+          "Log",
+          {
+            "text": ">"
+          }
+        ],
+        [
+          "l6",
+          "Log",
+          {
+            "text": ">="
+          }
+        ]
+      ],
+      "edges": ["ev.out>s.in", "s.then1>l1.in", "s.then2>l2.in", "s.then3>s2.in", "s2.then1>l3.in", "s2.then2>l4.in", "s2.then3>l5.in", "l5.out>l6.in", "ev.n>c1.a", "ev.n>c2.a", "ev.n>c3.a", "ev.n>c4.a", "ev.n>c5.a", "ev.n>c6.a", "c1.result>l1.v", "c2.result>l2.v", "c3.result>l3.v", "c4.result>l4.v", "c5.result>l5.v", "c6.result>l6.v"],
+      "steps": [
+        {
+          "go": 2
+        },
+        {
+          "go": 3
+        },
+        {
+          "go": 4.5
+        }
+      ],
+      "expect": {
+        "log": ["==false", "!=true", "<true", "<=true", ">false", ">=false", "==true", "!=false", "<false", "<=true", ">false", ">=true", "==false", "!=true", "<false", "<=false", ">true", ">=true"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:s", "e:e2", "n:l1", "e:e15", "n:c1", "e:e9", "e:e3", "n:l2", "e:e16", "n:c2", "e:e10", "e:e4", "n:s2", "e:e5", "n:l3", "e:e17", "n:c3", "e:e11", "e:e6", "n:l4", "e:e18", "n:c4", "e:e12", "e:e7", "n:l5", "e:e19", "n:c5", "e:e13", "e:e8", "n:l6", "e:e20", "n:c6", "e:e14", "n:ev", "e:e1", "n:s", "e:e2", "n:l1", "e:e15", "n:c1", "e:e9", "e:e3", "n:l2", "e:e16", "n:c2", "e:e10", "e:e4", "n:s2", "e:e5", "n:l3", "e:e17", "n:c3", "e:e11", "e:e6", "n:l4", "e:e18", "n:c4", "e:e12", "e:e7", "n:l5", "e:e19", "n:c5", "e:e13", "e:e8", "n:l6", "e:e20", "n:c6", "e:e14", "n:ev", "e:e1", "n:s", "e:e2", "n:l1", "e:e15", "n:c1", "e:e9", "e:e3", "n:l2", "e:e16", "n:c2", "e:e10", "e:e4", "n:s2", "e:e5", "n:l3", "e:e17", "n:c3", "e:e11", "e:e6", "n:l4", "e:e18", "n:c4", "e:e12", "e:e7", "n:l5", "e:e19", "n:c5", "e:e13", "e:e8", "n:l6", "e:e20", "n:c6", "e:e14"]
+      }
+    },
+    {
+      "name": "truthiness follows JavaScript: 0 is false",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "z",
+          "GetVar",
+          {
+            "name": "zero"
+          }
+        ],
+        ["n", "Not"],
+        ["b", "Branch"],
+        [
+          "t",
+          "Log",
+          {
+            "text": "t"
+          }
+        ],
+        [
+          "f",
+          "Log",
+          {
+            "text": "f"
+          }
+        ],
+        ["b2", "Branch"],
+        [
+          "t2",
+          "Log",
+          {
+            "text": "t2"
+          }
+        ],
+        [
+          "f2",
+          "Log",
+          {
+            "text": "f2"
+          }
+        ]
+      ],
+      "edges": ["ev.out>b.in", "z.value>n.value", "n.result>b.cond", "b.true>t.in", "b.false>f.in", "t.out>b2.in", "ev.n>b2.cond", "b2.true>t2.in", "b2.false>f2.in"],
+      "steps": [
+        {
+          "go": 0
+        },
+        {
+          "go": 1
+        }
+      ],
+      "expect": {
+        "log": ["t0", "f20", "t0", "t20"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:b", "e:e3", "n:n", "e:e2", "n:z", "e:e4", "n:t", "e:e6", "n:b2", "e:e7", "e:e9", "n:f2", "n:ev", "e:e1", "n:b", "e:e3", "n:n", "e:e2", "n:z", "e:e4", "n:t", "e:e6", "n:b2", "e:e7", "e:e8", "n:t2"]
+      }
+    },
+    {
+      "name": "setOutput is visible downstream in the same run",
+      "nodes": [
+        ["ev", "Go"],
+        ["c", "Count"],
+        [
+          "l",
+          "Log",
+          {
+            "text": "count "
+          }
+        ],
+        [
+          "d",
+          "Delay",
+          {
+            "seconds": 1
+          }
+        ],
+        [
+          "l2",
+          "Log",
+          {
+            "text": "later "
+          }
+        ]
+      ],
+      "edges": ["ev.out>c.in", "c.out>l.in", "c.n>l.v", "l.out>d.in", "d.out>l2.in", "c.n>l2.v"],
+      "steps": [
+        {
+          "go": 0
+        },
+        {
+          "go": 0
+        },
+        {
+          "advance": 1000
+        }
+      ],
+      "expect": {
+        "log": ["count 1", "count 2", "later 1", "later 2"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:c", "e:e2", "n:l", "e:e3", "e:e4", "n:d", "n:ev", "e:e1", "n:c", "e:e2", "n:l", "e:e3", "e:e4", "n:d", "e:e5", "n:l2", "e:e6", "e:e5", "n:l2", "e:e6"]
+      }
+    },
+    {
+      "name": "several wires from one exec output run in wire order",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "a",
+          "Log",
+          {
+            "text": "a"
+          }
+        ],
+        [
+          "b",
+          "Log",
+          {
+            "text": "b"
+          }
+        ],
+        [
+          "c",
+          "Log",
+          {
+            "text": "c"
+          }
+        ]
+      ],
+      "edges": ["ev.out>b.in", "ev.out>a.in", "a.out>c.in", "b.out>c.in"],
+      "steps": [
+        {
+          "go": 0
+        }
+      ],
+      "expect": {
+        "log": ["b0", "c0", "a0", "c0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:b", "e:e4", "n:c", "e:e2", "n:a", "e:e3", "n:c"]
+      }
+    },
+    {
+      "name": "a thrown node is reported and the run goes on",
+      "nodes": [
+        ["ev", "Go"],
+        ["s", "Sequence"],
+        ["x", "Boom"],
+        [
+          "l",
+          "Log",
+          {
+            "text": "after"
+          }
+        ]
+      ],
+      "edges": ["ev.out>s.in", "s.then1>x.in", "x.out>l.in", "s.then2>l.in"],
+      "steps": [
+        {
+          "go": 0
+        }
+      ],
+      "expect": {
+        "log": ["after0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:s", "e:e2", "n:x", "x:x:!", "e:e4", "n:l"]
+      }
+    },
+    {
+      "name": "unknown node types are skipped",
+      "nodes": [
+        ["ev", "Go"],
+        ["u", "Nope"],
+        [
+          "l",
+          "Log",
+          {
+            "text": "x"
+          }
+        ]
+      ],
+      "edges": ["ev.out>u.in", "ev.out>l.in", "u.out>l.in"],
+      "steps": [
+        {
+          "go": 0
+        }
+      ],
+      "expect": {
+        "log": ["x0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "e:e2", "n:l"]
+      }
+    },
+    {
+      "name": "runaway exec loop stops after 500 steps",
+      "nodes": [
+        ["ev", "Go"],
+        ["s", "Sequence"]
+      ],
+      "edges": ["ev.out>s.in", "s.then1>s.in"],
+      "steps": [
+        {
+          "go": 0
+        }
+      ],
+      "traceTail": 6,
+      "expect": {
+        "log": [],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:s", "e:e2", "n:s", "e:e2", "n:s", "x:s:Stopped after 500 steps — is there a loop?"]
+      }
+    },
+    {
+      "name": "data loop is reported",
+      "nodes": [
+        ["ev", "Go"],
+        ["n", "Not"],
+        ["b", "Branch"],
+        [
+          "t",
+          "Log",
+          {
+            "text": "t"
+          }
+        ],
+        [
+          "f",
+          "Log",
+          {
+            "text": "f"
+          }
+        ]
+      ],
+      "edges": ["ev.out>b.in", "n.result>n.value", "n.result>b.cond", "b.true>t.in", "b.false>f.in"],
+      "steps": [
+        {
+          "go": 0
+        }
+      ],
+      "traceTail": 12,
+      "expect": {
+        "log": ["t0"],
+        "vars": {},
+        "reads": [],
+        "trace": ["e:e2", "n:n", "e:e2", "n:n", "e:e2", "n:n", "e:e2", "n:n", "e:e2", "x:n:Data wires form a loop", "e:e4", "n:t"]
+      }
+    },
+    {
+      "name": "start runs from a node's pins with given values",
+      "nodes": [
+        ["ev", "Go"],
+        [
+          "l",
+          "Log",
+          {
+            "text": "v="
+          }
+        ]
+      ],
+      "edges": ["ev.out>l.in", "ev.n>l.v"],
+      "steps": [
+        {
+          "start": [
+            "ev",
+            ["out"],
+            {
+              "n": 42
+            }
+          ]
+        },
+        {
+          "start": [
+            "ev",
+            ["n"],
+            {}
+          ]
+        }
+      ],
+      "expect": {
+        "log": ["v=42", "v="],
+        "vars": {},
+        "reads": [],
+        "trace": ["n:ev", "e:e1", "n:l", "e:e2", "n:ev", "e:e2", "n:l", "e:e2"]
+      }
+    }
+  ]
+}
