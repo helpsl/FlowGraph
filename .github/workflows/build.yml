@@ -1,0 +1,63 @@
+# Type-checks FlowGraph, runs its tests and conformance cases, and builds the package.
+# Publishing a GitHub release (tag v1.2.3) attaches the package (flowgraph-1.2.3.tgz) to it.
+# Nothing built is committed: dist/ is made here and by `npm pack`.
+name: Build
+
+on:
+  # Only what lands on main, and a release: a branch's pushes and a pull request's are not built
+  # (run it by hand on a branch that wants it: workflow_dispatch). A release's tag is built by its
+  # release event, not a second time by the tag's push.
+  push:
+    branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Check, test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  release:
+    name: Release
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Package
+        run: |
+          npm version --no-git-tag-version --allow-same-version "${VERSION#v}"
+          mkdir release
+          npm pack --pack-destination release
+          ls -l release
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$VERSION" release/* --clobber
