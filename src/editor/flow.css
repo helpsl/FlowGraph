@@ -1,0 +1,336 @@
+/* Flow editor. Deliberately always dark, after the WebGL2 state diagram it is
+   modelled on: translucent hue-coded windows over a dark dotted canvas.
+   Host variables used if present: --border, --accent, --mono. */
+
+.flow-editor {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  border: 2px solid var(--border, #2e303a);
+  background-color: #333;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1px, transparent 1.5px);
+  color: #fff;
+  font: 12px/1.35 var(--mono, ui-monospace, Consolas, monospace);
+  outline: none;
+  user-select: none;
+  touch-action: none;
+}
+.flow-editor:focus-visible {
+  border-color: var(--accent, #60a5fa);
+}
+
+.flow-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.flow-wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.flow-wires .flow-wire {
+  fill: none;
+  stroke-width: 2;
+}
+.flow-wires .flow-wire.selected {
+  stroke-width: 4;
+  filter: drop-shadow(0 0 3px #fff);
+}
+.flow-wires .flow-wire.bad {
+  stroke-dasharray: 6 4;
+}
+.flow-wires .flow-wire-pending {
+  stroke-dasharray: 5 4;
+  opacity: 0.9;
+}
+.flow-wires .flow-wire-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.flow-node {
+  position: absolute;
+  min-width: 170px;
+  padding: 6px 10px 8px;
+  box-shadow: 2px 2px 15px #000;
+  background: hsla(0, 0%, 25%, 0.85);
+}
+.flow-node.cat-event {
+  background: hsla(0, 100%, 20%, 0.85);
+}
+.flow-node.cat-flow {
+  background: hsla(260, 100%, 20%, 0.85);
+}
+.flow-node.cat-data {
+  background: hsla(130, 100%, 20%, 0.85);
+}
+.flow-node.cat-action {
+  background: hsla(30, 100%, 20%, 0.85);
+}
+.flow-node.selected {
+  outline: 2px solid #fde047;
+  outline-offset: 1px;
+}
+.flow-node.has-error {
+  outline: 2px solid #ef4444;
+}
+.flow-node.has-warning:not(.selected) {
+  outline: 1px dashed #f59e0b;
+}
+
+.flow-node-title {
+  margin: -6px -10px 6px;
+  padding: 4px 10px 5px;
+  font-weight: bold;
+  text-align: center;
+  cursor: grab;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.3) 50%, transparent 50%, transparent);
+  background-size: 100% 2px;
+}
+.flow-node-title:active {
+  cursor: grabbing;
+}
+
+.flow-node-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.flow-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 20px;
+}
+
+.flow-in, .flow-out {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+}
+
+.flow-out {
+  margin-left: auto;
+}
+
+.pin-value {
+  font: 10px ui-monospace, monospace;
+  color: #fde68a;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 3px;
+  padding: 0 3px;
+  margin-right: 4px;
+}
+.pin-label {
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.pin-dot {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  cursor: crosshair;
+  background: var(--pin-color);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+}
+.pin-dot.pin-in {
+  margin-left: -16px;
+}
+.pin-dot.pin-out {
+  margin-right: -16px;
+}
+.pin-dot.pin-exec {
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  box-shadow: none;
+  width: 12px;
+  height: 13px;
+}
+.pin-dot:hover {
+  transform: scale(1.35);
+}
+
+.flow-param {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.flow-param span {
+  opacity: 0.85;
+}
+
+.flow-node select, .flow-node input[type=text], .flow-node input[type=number] {
+  font: inherit;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  padding: 1px 4px;
+  max-width: 150px;
+}
+.flow-node select:focus, .flow-node input[type=text]:focus, .flow-node input[type=number]:focus {
+  outline: 1px solid #fde047;
+}
+.flow-node input[type=number] {
+  width: 60px;
+}
+.flow-node input[type=text] {
+  width: 130px;
+}
+.flow-node select.missing {
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+.flow-node option, .flow-node optgroup {
+  background: #222;
+  color: #fff;
+}
+
+.flow-issue {
+  font-size: 11px;
+  padding: 2px 4px;
+  margin-top: 2px;
+  white-space: normal;
+  max-width: 220px;
+}
+.flow-issue.error {
+  background: rgba(239, 68, 68, 0.35);
+}
+.flow-issue.warning {
+  background: rgba(245, 158, 11, 0.25);
+}
+
+.flow-toolbar {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.flow-toolbar button {
+  font: inherit;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.flow-toolbar button:hover:not(:disabled) {
+  border-color: #fde047;
+}
+.flow-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.flow-toolbar .flow-issues.has-error {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.3);
+}
+.flow-toolbar .flow-issues.has-warning {
+  border-color: #f59e0b;
+}
+
+.flow-legend {
+  display: flex;
+  gap: 10px;
+  opacity: 0.8;
+}
+.flow-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.flow-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+}
+
+.flow-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.flow-menu {
+  position: absolute;
+  z-index: 10;
+  width: 220px;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  background: #444;
+  box-shadow: 5px 5px 10px #000;
+}
+.flow-menu input {
+  font: inherit;
+  color: #fff;
+  background: #2a2a2a;
+  border: none;
+  padding: 6px 8px;
+  outline: none;
+}
+.flow-menu .flow-menu-list {
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+.flow-menu .flow-menu-cat {
+  padding: 4px 8px 2px;
+  font-weight: bold;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.flow-menu .flow-menu-cat.cat-event {
+  color: hsl(0, 90%, 72%);
+}
+.flow-menu .flow-menu-cat.cat-flow {
+  color: hsl(260, 90%, 72%);
+}
+.flow-menu .flow-menu-cat.cat-data {
+  color: hsl(130, 90%, 72%);
+}
+.flow-menu .flow-menu-cat.cat-action {
+  color: hsl(30, 90%, 72%);
+}
+.flow-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: #fff;
+  background: none;
+  border: none;
+  padding: 3px 14px;
+  cursor: pointer;
+}
+.flow-menu button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.flow-menu .flow-menu-none {
+  padding: 6px 8px;
+  opacity: 0.6;
+}

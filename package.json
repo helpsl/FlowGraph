@@ -1,0 +1,35 @@
+{
+  "name": "flowgraph",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Flow-diagram logic shared by r20 and Gem: graph model, node specs, interpreter, validator, tracer and a React editor.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./editor": "./src/editor/index.ts",
+    "./editor/flow.css": "./src/editor/flow.css"
+  },
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "typecheck": "tsc -p . --noEmit",
+    "conformance:update": "node scripts/conformance-update.mjs",
+    "build:viewer": "vite build -c vite.viewer.config.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.16",
+    "@types/node": "^22.0.0",
+    "react": "^19.2.7",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.16",
+    "react-dom": "^19.2.7",
+    "@types/react-dom": "^19.2.3"
+  }
+}
