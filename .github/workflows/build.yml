@@ -1,5 +1,6 @@
 # Type-checks FlowGraph, runs its tests and conformance cases, and builds the package.
-# Publishing a GitHub release (tag v1.2.3) attaches the package (flowgraph-1.2.3.tgz) to it.
+# Publishing a GitHub release (tag v1.2.3) attaches the package (flowgraph-1.2.3.tgz), the viewer
+# (flow-viewer.js) and the editor's stylesheet (flow.css) to it.
 # Nothing built is committed: dist/ is made here and by `npm pack`.
 name: Build
 
@@ -41,6 +42,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run build:viewer
 
   release:
     name: Release
@@ -70,6 +72,8 @@ jobs:
           npm version --no-git-tag-version --allow-same-version "${VERSION#v}"
           mkdir release
           npm pack --pack-destination release
+          npm run build:viewer -- --outDir release --emptyOutDir false
+          cp src/editor/flow.css release/
           ls -l release
       - name: Attach to the release
         env:

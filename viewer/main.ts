@@ -1,4 +1,3 @@
-import { createRoot, type Root } from 'react-dom/client'
 import css from '../src/editor/flow.css?inline'
 import { FlowView, type Call } from './FlowView'
 
@@ -6,7 +5,7 @@ import { FlowView, type Call } from './FlowView'
 // get_flow_viewer tool): window.FlowViewer.mount(element, call, { path }).
 
 let style: HTMLStyleElement | null = null
-const roots = new WeakMap<Element, Root>()
+const views = new WeakMap<Element, { view: FlowView; call: Call; path?: string }>()
 
 function mount(el: Element, call: Call, opts: { path?: string } = {}) {
   if (!style) {
@@ -14,14 +13,15 @@ function mount(el: Element, call: Call, opts: { path?: string } = {}) {
     style.textContent = css
     document.head.append(style)
   }
-  let root = roots.get(el)
-  if (!root) { root = createRoot(el); roots.set(el, root) }
-  root.render(<FlowView key={opts.path ?? ''} call={call} initialPath={opts.path} />)
+  const old = views.get(el)
+  if (old && old.call === call && old.path === opts.path) return
+  old?.view.destroy()
+  views.set(el, { view: new FlowView(el, call, opts.path), call, path: opts.path })
 }
 
 function unmount(el: Element) {
-  roots.get(el)?.unmount()
-  roots.delete(el)
+  views.get(el)?.view.destroy()
+  views.delete(el)
 }
 
 ;(window as unknown as { FlowViewer: unknown }).FlowViewer = { mount, unmount }
