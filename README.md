@@ -18,9 +18,14 @@ Flow-diagram logic shared by r20 (Roll20 level scripting) and Gem (the Valkyrie'
   - wire colours per value type;
   - an entity provider for entity params.
 
-Consumers link it as `"flowgraph": "file:../FlowGraph"`. They must dedupe React in Vite (`resolve.dedupe: ['react', 'react-dom']`) because this folder has its own dev copy.
+## Using it
 
-`npm test` runs the core tests and the conformance cases; `npm run typecheck` runs tsc.
+The package is built JavaScript with its types (`dist/`), so an app's own compiler settings, JSX runtime included, never reach FlowGraph's code. React is a peer dependency: the app provides it, and only `flowgraph/editor` needs it.
+
+- From a release: each GitHub release (tag `v1.2.3`) has the package attached as `flowgraph-1.2.3.tgz`. Install it by its URL (`npm install https://github.com/helpsl/FlowGraph/releases/download/v1.2.3/flowgraph-1.2.3.tgz`), or unpack it into the app, as spider-net does (`scripts/update-flowgraph.ts` there).
+- From a checkout: link it (`"flowgraph": "file:../FlowGraph"`) and run `npm run build` here after each change. With Vite, dedupe React (`resolve.dedupe: ['react', 'react-dom']`), since this folder has its own dev copy.
+
+`npm run build` builds the package into `dist/`; `npm test` runs the core tests and the conformance cases; `npm run typecheck` runs tsc. The Build workflow runs all three on main, and attaches the package to each release.
 
 ## Conformance
 

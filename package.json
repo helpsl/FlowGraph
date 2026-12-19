@@ -5,11 +5,25 @@
   "type": "module",
   "description": "Flow-diagram logic shared by r20 and Gem: graph model, node specs, interpreter, validator, tracer and a React editor.",
   "exports": {
-    ".": "./src/index.ts",
-    "./editor": "./src/editor/index.ts",
-    "./editor/flow.css": "./src/editor/flow.css"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./editor": {
+      "types": "./dist/editor/index.d.ts",
+      "default": "./dist/editor/index.js"
+    },
+    "./editor/flow.css": "./dist/editor/flow.css"
   },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
   "scripts": {
+    "build": "vite build -c vite.lib.config.ts && tsc -p tsconfig.build.json && node -e \"require('fs').copyFileSync('src/editor/flow.css', 'dist/editor/flow.css')\"",
+    "prepack": "npm run build",
     "test": "node scripts/test.mjs",
     "typecheck": "tsc -p . --noEmit",
     "conformance:update": "node scripts/conformance-update.mjs",
