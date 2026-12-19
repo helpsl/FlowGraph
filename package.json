@@ -30,8 +30,8 @@
     "build:viewer": "vite build -c vite.viewer.config.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "typescript": "~6.0.2",
-    "vite": "^8.0.16"
+    "@types/node": "^24.19.5",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.4"
   }
 }
