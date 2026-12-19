@@ -83,6 +83,13 @@ function s<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, s
 
 const stop = (e: Event) => e.stopPropagation()
 
+const specJsons = new WeakMap<NodeSpec, string>()
+function specJson(def: NodeSpec) {
+  let s = specJsons.get(def)
+  if (s === undefined) specJsons.set(def, s = JSON.stringify(def))
+  return s
+}
+
 // A text or number field's value as last sent or shown: an input event that
 // leaves it the same ("12" to "12." in a number field) sends nothing.
 const lastValue = new WeakMap<HTMLInputElement, string>()
@@ -152,7 +159,7 @@ export class FlowEditor {
   private drags = new Set<AbortController>()
 
   constructor(parent: HTMLElement, options: FlowEditorOptions) {
-    this.o = { pinColors: DEFAULT_PIN_COLORS, entities: NO_ENTITIES, ...options }
+    this.o = { ...options, pinColors: options.pinColors ?? DEFAULT_PIN_COLORS, entities: options.entities ?? NO_ENTITIES }
     this.element = h('div', { class: 'flow-editor', tabindex: '0' })
     this.svgDefs = s('defs')
     this.svg = s('svg', { class: 'flow-wires' }, this.svgDefs)
@@ -203,16 +210,11 @@ export class FlowEditor {
 
   /** Changes what the editor shows (e.g. the graph the host got from onChange), and redraws. */
   update(options: Partial<FlowEditorOptions>) {
-    const { tracer, specs, pinColors, issues } = this.o
+    const { tracer, specs, issues } = this.o
     this.o = { ...this.o, ...options }
     if (options.pinColors === undefined && 'pinColors' in options) this.o.pinColors = DEFAULT_PIN_COLORS
     if (options.entities === undefined && 'entities' in options) this.o.entities = NO_ENTITIES
     if (this.o.tracer !== tracer) { this.unsubscribe(); this.subscribe() }
-    // New specs or colours: the nodes are built afresh.
-    if (this.o.specs !== specs || this.o.pinColors !== pinColors) {
-      for (const v of this.nodes.values()) v.el.remove()
-      this.nodes.clear()
-    }
     this.derive(this.o.specs !== specs, this.o.issues !== issues)
     this.render()
   }
@@ -539,9 +541,10 @@ export class FlowEditor {
     for (const node of graph.nodes) {
       seen.add(node.id)
       const def = this.defs[node.type]
-      // Its shape: which inline param editors its unwired data inputs show.
+      // Its shape: its spec, its pins' colours, and which inline param editors
+      // its unwired data inputs show. A new specs list that says the same keeps it.
       const shape = def
-        ? JSON.stringify([node.type, def.inputs.map(i => wired.has(`${node.id}:${i.name}`))])
+        ? JSON.stringify([specJson(def), [...def.inputs, ...def.outputs].map(p => this.color(p.type)), def.inputs.map(i => wired.has(`${node.id}:${i.name}`))])
         : JSON.stringify(['?', node.type])
       let v = this.nodes.get(node.id)
       if (!v || v.shape !== shape) {

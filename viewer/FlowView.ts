@@ -46,7 +46,7 @@ export class FlowView {
   private note = ''
   private tracer = createTracer()
   private saveTimer?: ReturnType<typeof setTimeout>
-  private saveGraph?: FlowGraph
+  private saveDue?: () => void                   // the save the timer will make
   private generation = 0                         // bumped when the path changes: stale replies are dropped
   private stopFollowing = () => {}
   private destroyed = false
@@ -112,6 +112,7 @@ export class FlowView {
 
   // Load the chosen device's graph.
   private setPath(path: string | undefined) {
+    this.flushSave()   // the last device's edit goes out now, before another is shown
     this.path = path
     const gen = ++this.generation
     this.vars = {}; this.values = {}; this.pins = []; this.note = ''
@@ -168,9 +169,9 @@ export class FlowView {
     this.stopFollowing = () => { live = false; clearInterval(state) }
   }
 
-  private push(g: FlowGraph, r = this.rate) {
+  private push(g: FlowGraph, r = this.rate, path = this.path) {
     const gen = this.generation
-    return this.call('set_flow_graph', { path: this.path, graph: g, rate: r })
+    return this.call('set_flow_graph', { path, graph: g, rate: r })
       .then(() => { if (gen === this.generation) { this.setNote(''); this.refreshList().catch(() => {}) } })
       .catch(e => this.setNote(String(e)))
   }
@@ -180,9 +181,15 @@ export class FlowView {
     this.render()
     if (commit === 'none') return
     clearTimeout(this.saveTimer)
-    this.saveGraph = g
-    // A save still due goes out after a destroy: the edit isn't lost.
-    this.saveTimer = setTimeout(() => this.push(this.saveGraph!), commit === 'now' ? 0 : SAVE_MS)
+    // To the device it was made on; after a destroy too: the edit isn't lost.
+    const { rate, path } = this
+    this.saveDue = () => { this.saveDue = undefined; this.push(g, rate, path) }
+    this.saveTimer = setTimeout(this.saveDue, commit === 'now' ? 0 : SAVE_MS)
+  }
+
+  private flushSave() {
+    clearTimeout(this.saveTimer)
+    this.saveDue?.()
   }
 
   private render() {
