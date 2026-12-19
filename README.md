@@ -13,19 +13,51 @@ Flow-diagram logic shared by r20 (Roll20 level scripting) and Gem (the Valkyrie'
 - `src/validate.ts`: structural checks: unknown types, unset entities, bad wires, doubled data inputs.
 - `src/tracer.ts`: fans runtime trace events out to the editor.
 - `src/nodes/core.ts`: nodes every host gets: Branch, Once, Cooldown, Gate, Sequence, Delay, Chance, Get/Set Variable, Compare, Not.
-- `src/editor/`: the React editor (`flowgraph/editor`) and its stylesheet (`flowgraph/editor/flow.css`). Hosts pass:
-  - the palette (`specs`);
-  - wire colours per value type;
-  - an entity provider for entity params.
+- `src/editor/`: the editor (`flowgraph/editor`) and its stylesheet (`flowgraph/editor/flow.css`). It is plain DOM, with no framework: see [The editor](#the-editor).
+- `viewer/`: the flow viewer for live hosts (Gem): one script, `flow-viewer.js`, with the editor and its stylesheet inside.
 
 ## Using it
 
-The package is built JavaScript with its types (`dist/`), so an app's own compiler settings, JSX runtime included, never reach FlowGraph's code. React is a peer dependency: the app provides it, and only `flowgraph/editor` needs it.
+The package is built JavaScript with its types (`dist/`), so an app's own compiler settings never reach FlowGraph's code. It has no dependencies.
 
-- From a release: each GitHub release (tag `v1.2.3`) has the package attached as `flowgraph-1.2.3.tgz`. Install it by its URL (`npm install https://github.com/helpsl/FlowGraph/releases/download/v1.2.3/flowgraph-1.2.3.tgz`), or unpack it into the app, as spider-net does (`scripts/update-flowgraph.ts` there).
-- From a checkout: link it (`"flowgraph": "file:../FlowGraph"`) and run `npm run build` here after each change. With Vite, dedupe React (`resolve.dedupe: ['react', 'react-dom']`), since this folder has its own dev copy.
+- From a release: each GitHub release (tag `v1.2.3`) has attached:
+  - the package, `flowgraph-1.2.3.tgz`;
+  - the viewer, `flow-viewer.js`, for a page that loads it with a script tag (see `viewer/main.ts`);
+  - the editor's stylesheet, `flow.css`.
 
-`npm run build` builds the package into `dist/`; `npm test` runs the core tests and the conformance cases; `npm run typecheck` runs tsc. The Build workflow runs all three on main, and attaches the package to each release.
+  Install the package by its URL (`npm install https://github.com/helpsl/FlowGraph/releases/download/v1.2.3/flowgraph-1.2.3.tgz`), or unpack it into the app, as spider-net does (`scripts/update-flowgraph.ts` there).
+- From a checkout: link it (`"flowgraph": "file:../FlowGraph"`) and run `npm run build` here after each change.
+
+`npm run build` builds the package into `dist/`; `npm test` runs the core tests and the conformance cases; `npm run typecheck` runs tsc. `npm run build:viewer` builds the viewer into `dist-viewer/`. The Build workflow runs all of them on main, and attaches the package, the viewer and the stylesheet to each release.
+
+## The editor
+
+```ts
+import { FlowEditor } from 'flowgraph/editor'
+import 'flowgraph/editor/flow.css'
+
+let graph = load()
+const editor = new FlowEditor(document.getElementById('flow')!, {
+  graph, specs, issues: validateGraph(graph, specMap(specs)), tracer,
+  onChange(g, commit) {
+    graph = g
+    editor.update({ graph, issues: validateGraph(graph, specMap(specs)) })
+    if (commit !== 'none') save(graph, commit)   // 'now', or 'later' while a field is typed in
+  },
+})
+```
+
+- `new FlowEditor(parent, options)` appends the editor (`editor.element`, a `.flow-editor`) to `parent`. Give it a size: it fills its box.
+- The editor never changes the graph itself: it calls `onChange` with a new one, and shows what the host sends back with `update`.
+- `update(options)` takes any of the options: the graph, the issues, `pinValues`, the specs, colours or entities. It redraws only what changed, so a field being typed in keeps its focus and caret, and an open list stays open.
+- Options:
+  - `specs`, the palette, in menu order;
+  - `issues`, from `validateGraph`;
+  - `tracer`, whose events flash the nodes and wires;
+  - `pinColors`, the wire colours per value type (the legend's order);
+  - `entities`, the choices for entity params;
+  - `pinValues`, live values of data outputs, keyed `nodeId:pin`.
+- `destroy()` removes it and stops its listeners.
 
 ## Conformance
 
